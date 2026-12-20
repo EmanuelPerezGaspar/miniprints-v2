@@ -41,6 +41,13 @@
           <button type="button" class="inv-btn is-plain" onclick="descargarRespaldo()">Descargar respaldo</button>
           <button type="button" class="inv-btn is-plain" onclick="document.getElementById('rs-archivo').click()">Restaurar un respaldo</button>
           <input type="file" id="rs-archivo" accept="application/json,.json" hidden />
+          <button type="button" class="inv-btn is-plain" onclick="descargarVentas()">Descargar todas las ventas (Excel)</button>
+        </div>
+
+        <h2 class="fn-sec-title">Punto de inicio</h2>
+        <div class="rs-btns">
+          <button type="button" class="inv-btn is-danger" onclick="pedirCero()">Borrar solo ventas y metas</button>
+          <p class="inv-hint">Borra únicamente las ventas y las metas (mensual, anual y de eventos). El stock, filamentos, cotizaciones, plantillas y categorías no se tocan. Antes de borrar se descarga un archivo con tus ventas.</p>
         </div>
 
         <h2 class="fn-sec-title">Mantenimiento</h2>
@@ -73,6 +80,22 @@
     <div class="inv-group" id="rs-resumen"></div>
     <div class="inv-btns">
       <button type="button" class="inv-btn is-destroy" onclick="borrar()">Borrar ahora</button>
+      <button type="button" class="inv-btn is-plain" data-sheet-close>Cancelar</button>
+    </div>
+  </div>
+
+  <!-- Hoja: empezar de cero (ventas y metas) -->
+  <div class="sheet inv-sheet" id="sh-cero" role="alertdialog" aria-modal="true" aria-labelledby="sh-cero-t" hidden>
+    <div class="sheet-head">
+      <h2 id="sh-cero-t">¿Empezar de cero?</h2>
+      <button class="sheet-close" type="button" data-sheet-close aria-label="Cancelar"><svg viewBox="0 0 12 12"><path d="M1 1l10 10M11 1 1 11"/></svg></button>
+    </div>
+    <div class="inv-hero st-crit">
+      <span class="inv-hero-sub" style="text-align:center;font-size:15px">Se borran solo las ventas y las metas, también en tus otros dispositivos. No se puede deshacer. Primero se descargará un archivo con tus ventas.</span>
+    </div>
+    <div class="inv-group" id="rs-cero-resumen"></div>
+    <div class="inv-btns">
+      <button type="button" class="inv-btn is-destroy" onclick="borrarCero()">Descargar y borrar</button>
       <button type="button" class="inv-btn is-plain" data-sheet-close>Cancelar</button>
     </div>
   </div>
@@ -195,6 +218,51 @@
       hint.className = 'inv-hint is-ok';
       hint.textContent = cambios ? `Listo: ${cambios} dato${cambios !== 1 ? 's' : ''} pasado${cambios !== 1 ? 's' : ''} a mayúsculas.` : 'Todo ya estaba en mayúsculas.';
       MP_INV.toast(cambios ? 'Registros en MAYÚSCULAS' : 'Todo ya estaba en mayúsculas');
+    }
+
+    // ── Ventas en CSV (una fila por pieza vendida; abre en Excel) ──
+    function ventasCSV() {
+      const celda = v => { v = v == null ? '' : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+      const cab = ['Fecha', 'Pieza', 'Cantidad', 'Precio unitario', 'Subtotal', 'Total de la venta', 'Estatus de pago', 'Método de pago', 'Cliente', 'Notas', 'Registró', 'ID venta'];
+      const filas = [cab];
+      get('mp_ventas', []).forEach(v => {
+        const items = Array.isArray(v.items) && v.items.length ? v.items : [{ pieza: v.pieza, cantidad: v.cantidad, precio: v.precio }];
+        const total = items.reduce((s, it) => s + (Number(it.precio) || 0) * (Number(it.cantidad) || 0), 0);
+        items.forEach((it, i) => filas.push([v.fecha, it.pieza, it.cantidad, it.precio, (Number(it.precio) || 0) * (Number(it.cantidad) || 0), i === 0 ? total : '', v.estatusPago || 'pagado', v.metodoPago, v.cliente, v.notas, v.vendedor, v.id]));
+      });
+      return '\ufeff' + filas.map(f => f.map(celda).join(',')).join('\r\n');
+    }
+    function descargarVentas() {
+      const n = get('mp_ventas', []).length;
+      if (!n) return MP_INV.toast('No hay ventas para descargar');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([ventasCSV()], { type: 'text/csv;charset=utf-8' }));
+      a.download = `miniprints-ventas-${MP_INV.fecha.hoy()}.csv`;
+      a.click();
+      MP_INV.toast(`${n} venta${n !== 1 ? 's' : ''} descargada${n !== 1 ? 's' : ''}`);
+    }
+    function pedirCero() {
+      const n = get('mp_ventas', []).length;
+      const e = get('mp_metas_eventos', []).length;
+      const m = parseFloat(localStorage.getItem('mp_meta_mensual') || '0') || 0;
+      const a = parseFloat(localStorage.getItem('mp_meta_anual') || '0') || 0;
+      document.getElementById('rs-cero-resumen').innerHTML = [
+        ['Ventas', `${n} registrada${n !== 1 ? 's' : ''}`],
+        ['Meta del mes', m > 0 ? '$' + m.toLocaleString('es-MX') : 'Sin meta'],
+        ['Meta anual', a > 0 ? '$' + a.toLocaleString('es-MX') : 'Sin meta'],
+        ['Metas de evento', `${e}`]
+      ].map(([t, d]) => `<div class="inv-group-row"><span>${t}</span><span>${esc(d)}</span></div>`).join('');
+      MP_INV.abrir('sh-cero');
+    }
+    function borrarCero() {
+      if (get('mp_ventas', []).length) descargarVentas();
+      set('mp_ventas', []);
+      try { localStorage.setItem('mp_meta_mensual', '0'); localStorage.setItem('mp_meta_anual', '0'); } catch (e) {}
+      set('mp_metas_eventos', []);
+      MP_INV.cerrar();
+      render();
+      MP_INV.toast('Ventas y metas borradas');
+      setTimeout(() => { location.href = 'dashboard.html'; }, 1400);
     }
 
     function descargarRespaldo() {
