@@ -6,6 +6,13 @@
       "source": "emilkowalski/skill",
       "sourceType": "github"
     },
+    "ios-design-guidelines": {
+      "commit": "38dad6e1e3c7f0c430a87903b3237f52922e0f4c",
+      "computedHash": "6f8ed00c6660a4030a9c2602142524764d147249ce7da96f0a1403e460dfffb1",
+      "skillPath": "skills/ios/SKILL.md",
+      "source": "ehmo/platform-design-skills",
+      "sourceType": "github"
+    },
     "llm-council": {
       "computedHash": "",
       "skillPath": "SKILL.md",
