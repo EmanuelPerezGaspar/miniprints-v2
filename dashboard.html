@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="styles.css?v=20261015c" />
   <script src="vendor/chart-4.4.0.umd.js"></script>
   <script src="ios-charts.js?v=20261015c"></script>
-  <link rel="stylesheet" href="ios.css?v=20261221j" />
+  <link rel="stylesheet" href="ios.css?v=20261221k" />
   <link rel="stylesheet" href="nav.css?v=20261015c" />
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
@@ -51,6 +51,16 @@
 
         <!-- Indicadores rápidos -->
         <div class="stat-tiles">
+          <!-- Ganancia de hoy: lo cobrado hoy menos su costo y la comisión de tarjeta -->
+          <section class="stat-tile st-hoy" id="st-hoy" aria-labelledby="st-hoy-lbl" aria-live="polite">
+            <div class="st-top">
+              <span class="st-label" id="st-hoy-lbl">Ganancia de hoy</span>
+              <button type="button" class="st-hoy-meta" id="st-hoy-btn" onclick="fijarMetaDia()">Meta del día</button>
+            </div>
+            <div class="st-value"><span class="st-num" id="st-hoy-val">$0</span></div>
+            <div class="st-hoy-bar" id="st-hoy-bar" hidden><i id="st-hoy-fill"></i></div>
+            <span class="st-sub" id="st-hoy-sub"></span>
+          </section>
           <a class="stat-tile" href="stock-piezas.html" aria-labelledby="st-stock-lbl" aria-describedby="st-stock-val">
             <div class="st-top">
               <span class="st-label" id="st-stock-lbl">En stock</span>
@@ -594,8 +604,58 @@
         'Actualizado ' + new Date().toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
     }
 
+    // ── Ganancia de hoy ──
+    const COMISION_TARJETA = 0.045;   // 3.5 % + IVA de Mercado Pago, con un poco de margen
+    const isoDia = x => String(x || '').slice(0, 10);
+    function ganancia(vs) {
+      const cache = {};
+      let venta = 0, costo = 0, comision = 0, sinCosto = 0, n = 0;
+      vs.forEach(v => {
+        let totalV = 0; n++;
+        ventaItems(v).forEach(it => {
+          const q = Number(it.cantidad) || 0, ing = (Number(it.precio) || 0) * q;
+          totalV += ing;
+          let c = null;
+          if (it.cv === 2 && it.costo > 0) c = (Number(it.costo) || 0) + (Number(it.empaque) || 0);
+          else { if (!(it.pieza in cache)) cache[it.pieza] = MP_COSTOS.porPieza(it.pieza); const r = cache[it.pieza]; if (r && r.produccion > 0) c = r.produccion + (Number(r.empaque) || 0); }
+          if (c == null) { sinCosto += q; return; }
+          venta += ing; costo += c * q;
+        });
+        if (v.metodoPago === 'Tarjeta') comision += totalV * COMISION_TARJETA;
+      });
+      return { ganancia: venta - costo - comision, comision, sinCosto, n };
+    }
+    function renderHoy() {
+      const hoy = MP_INV.fecha.hoy();
+      const vs = DB.ventas.filter(v => ventaPagada(v) && (isoDia(v.fechaPago) || isoDia(v.fecha)) === hoy);
+      const g = ganancia(vs);
+      const money0 = n => (n < 0 ? '−' : '') + '$' + Math.abs(Math.round(n)).toLocaleString('es-MX');
+      document.getElementById('st-hoy-val').textContent = money0(g.ganancia);
+      const meta = Number(localStorage.getItem('mp_meta_dia')) || 0;
+      const bar = document.getElementById('st-hoy-bar');
+      bar.hidden = !meta;
+      if (meta) document.getElementById('st-hoy-fill').style.width = Math.max(0, Math.min(100, g.ganancia / meta * 100)) + '%';
+      document.getElementById('st-hoy-btn').textContent = meta ? `Meta ${money0(meta)}` : 'Meta del día';
+      const partes = [];
+      partes.push(g.n ? `${g.n} venta${g.n !== 1 ? 's' : ''} cobrada${g.n !== 1 ? 's' : ''}` : 'Sin ventas cobradas hoy');
+      if (g.comision > 0) partes.push(`tarjeta −${money0(g.comision)}`);
+      if (meta && g.n) partes.push(g.ganancia >= meta ? '¡Meta lograda!' : `faltan ${money0(meta - g.ganancia)}`);
+      const sub = document.getElementById('st-hoy-sub');
+      sub.textContent = partes.join(' · ') + (g.sinCosto ? ` · ${g.sinCosto} pieza${g.sinCosto !== 1 ? 's' : ''} sin costo no cuentan` : '');
+      sub.className = 'st-sub';
+    }
+    function fijarMetaDia() {
+      const actual = Number(localStorage.getItem('mp_meta_dia')) || '';
+      const r = prompt('¿Cuánta ganancia quieres lograr por día? (déjalo vacío para quitar la meta)', actual);
+      if (r === null) return;
+      const n = Number(String(r).replace(/[^0-9.]/g, '')) || 0;
+      try { n > 0 ? localStorage.setItem('mp_meta_dia', String(n)) : localStorage.removeItem('mp_meta_dia'); } catch (e) {}
+      renderHoy();
+    }
+
     function mpInit() {
       loadDB();
+      renderHoy();
       renderSubtitle();
       renderGoal();
       renderTiles();
