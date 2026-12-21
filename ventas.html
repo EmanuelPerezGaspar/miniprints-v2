@@ -86,7 +86,7 @@
     .fb-field select option { background:var(--ios-bg-3); }
     #filter-info { font-size:0.72rem; color:var(--text-dim); padding:8px 20px 0; }
   </style>
-  <link rel="stylesheet" href="ios.css?v=20261221d" />
+  <link rel="stylesheet" href="ios.css?v=20261015c" />
   <link rel="stylesheet" href="nav.css?v=20261015c" />
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
@@ -127,13 +127,7 @@
           <section class="form-card cq-step" aria-labelledby="vs-s1">
             <h2 class="cq-step-title" id="vs-s1"><span class="cq-num">1</span>¿Qué vendiste?</h2>
             <!-- Menú de categorías: cada una abre una hoja con sus piezas -->
-            <input type="search" id="vs-q" class="vs-search" placeholder="Buscar pieza" autocomplete="off" enterkeyhint="search" aria-label="Buscar pieza" />
-            <div class="cq-seg vs-modo" id="vs-modo" role="radiogroup" aria-label="Cómo ver las piezas">
-              <button type="button" data-m="precio">Por precio</button>
-              <button type="button" data-m="cat">Por categoría</button>
-            </div>
-            <div class="vs-chips" id="vs-chips" role="group" aria-label="Filtrar por precio"></div>
-            <div class="vs-rapido" id="vs-rapido" role="list"></div>
+            <button type="button" class="vs-search vs-search-btn" onclick="abrirPiezas('todas', true)">Buscar pieza</button>
             <div class="vs-catmenu" id="vs-catmenu" role="list"></div>
           </section>
 
@@ -329,92 +323,6 @@
       }).join('');
     }
 
-    // ── Venta rápida: búsqueda y filtro por precio directo en la página ──
-    let precioFiltro = null;
-    let modoVista = 'precio';
-    try { const m = localStorage.getItem('mp_modo_ventas'); if (m === 'cat' || m === 'precio') modoVista = m; } catch (e) {}
-    function syncModo() {
-      document.querySelectorAll('#vs-modo [data-m]').forEach(b => { const on = b.dataset.m === modoVista; b.classList.toggle('active', on); b.setAttribute('aria-checked', on); });
-      document.getElementById('vs-catmenu').hidden = modoVista === 'precio';
-    }
-    function renderRapido(piezas) {
-      const chips = document.getElementById('vs-chips'), caja = document.getElementById('vs-rapido');
-      const qEl = document.getElementById('vs-q');
-      if (!chips || !caja) return;
-      const q = normal(qEl.value).trim();
-      const porPrecio = {};
-      piezas.forEach(p => { const pr = ultimoPrecio(p); if (pr > 0) (porPrecio[pr] = porPrecio[pr] || []).push(p); });
-      const precios = Object.keys(porPrecio).map(Number).sort((a, b) => a - b);
-      if (precioFiltro != null && !porPrecio[precioFiltro]) precioFiltro = null;
-      chips.innerHTML = precios.map(pr => `<button type="button" class="vs-chip${modoVista === 'cat' && precioFiltro === pr ? ' is-on' : ''}" data-precio="${pr}" aria-pressed="${precioFiltro === pr}">${precioCorto(pr)}<span>${porPrecio[pr].length}</span></button>`).join('');
-      let lista = [], titulo = '';
-      if (q) {
-        const palabras = q.split(/\s+/);
-        lista = piezas.map(p => {
-          const n = normal(p), texto = n + ' ' + normal(MP_CAT.nombre(MP_CAT.de(p) || ''));
-          if (!palabras.every(w => texto.includes(w))) return null;
-          return { p, rango: n.startsWith(palabras[0]) ? 0 : (' ' + n).includes(' ' + palabras[0]) ? 1 : 2 };
-        }).filter(Boolean).sort((a, b) => a.rango - b.rango || porNombre(a.p, b.p)).map(x => x.p).slice(0, 18);
-        if (!lista.length) { caja.innerHTML = `<div class="vs-empty">Sin resultados para "${escapeHtml(qEl.value.trim())}"</div>`; return; }
-      } else if (precioFiltro != null) {
-        lista = porPrecio[precioFiltro].slice().sort(porNombre);
-      } else if (modoVista === 'precio') {
-        // Todo el catálogo junto, por escalón de precio (como la hoja del vendedor)
-        const sinPrecio = piezas.filter(p => !(ultimoPrecio(p) > 0)).sort(porNombre);
-        const sec = (id, titulo, ps) => `<section class="vs-sec" id="${id}"><h3 class="vs-sec-head"><span class="vs-sec-t">${titulo}</span><span class="vs-sec-n">${ps.length}</span></h3><div class="vs-tiles" role="list">${ps.map(tarjetaPieza).join('')}</div></section>`;
-        caja.classList.add('vs-todo');
-        caja.innerHTML = precios.map(pr => sec('vs-p-' + String(pr).replace('.', '_'), precioCorto(pr), porPrecio[pr].slice().sort(porNombre))).join('') + (sinPrecio.length ? sec('vs-p-0', 'Sin precio', sinPrecio) : '');
-        return;
-      } else { caja.innerHTML = ''; return; }
-      caja.classList.remove('vs-todo');
-      caja.innerHTML = lista.map(tarjetaPieza).join('');
-    }
-    document.getElementById('vs-modo').addEventListener('click', e => {
-      const b = e.target.closest('[data-m]');
-      if (!b) return;
-      modoVista = b.dataset.m; precioFiltro = null;
-      try { localStorage.setItem('mp_modo_ventas', modoVista); } catch (err) {}
-      syncModo(); refreshPiezaSelect();
-    });
-    syncModo();
-    // Botón flotante "Precios ↑": regresa a los botones de precio cuando ya bajaste en la lista
-    (function () {
-      const chips = document.getElementById('vs-chips');
-      const fab = document.createElement('button');
-      fab.type = 'button'; fab.id = 'vs-fab'; fab.hidden = true; fab.textContent = 'Precios ↑';
-      fab.addEventListener('click', () => chips.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-      document.body.appendChild(fab);
-      if ('IntersectionObserver' in window) {
-        new IntersectionObserver(([en]) => { fab.hidden = en.isIntersecting || modoVista !== 'precio' || !document.getElementById('vs-rapido').children.length; }, { threshold: 0 }).observe(chips);
-      }
-    })();
-    document.getElementById('vs-q').addEventListener('input', () => { precioFiltro = null; refreshPiezaSelect(); });
-    document.getElementById('vs-chips').addEventListener('click', e => {
-      const b = e.target.closest('[data-precio]');
-      if (!b) return;
-      const pr = Number(b.dataset.precio);
-      document.getElementById('vs-q').value = '';
-      if (modoVista === 'precio') {
-        precioFiltro = null; refreshPiezaSelect();
-        const el = document.getElementById('vs-p-' + String(pr).replace('.', '_'));
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        return;
-      }
-      precioFiltro = precioFiltro === pr ? null : pr;
-      refreshPiezaSelect();
-    });
-    document.getElementById('vs-rapido').addEventListener('click', e => {
-      const tile = e.target.closest('.vs-tile');
-      if (!tile) return;
-      if (e.target.closest('.vs-tile-menos')) {
-        const i = carrito.findIndex(it => it.pieza === tile.dataset.pieza);
-        if (i >= 0) cambiarCantidad(i, -1);
-        return;
-      }
-      const b = e.target.closest('.vs-tile-main');
-      if (b && !b.disabled) agregarAlCarrito(tile.dataset.pieza);
-    });
-
     // Búsqueda sin acentos ni mayúsculas, con palabras en cualquier orden (también por categoría)
     const normal = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     const ICONO_TOP = '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>';
@@ -450,7 +358,6 @@
       const grid = document.getElementById('vs-grid');
       const piezas = Object.keys(DB.piezas).filter(p => disponible(p) > 0);
       renderCatMenu(piezas);
-      renderRapido(piezas);
       actualizarListo();
       if (document.getElementById('vs-sheet').hidden) return;
       const catDe = p => MP_CAT.de(p) || 'otras';
