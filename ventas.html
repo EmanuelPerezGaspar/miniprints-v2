@@ -86,7 +86,7 @@
     .fb-field select option { background:var(--ios-bg-3); }
     #filter-info { font-size:0.72rem; color:var(--text-dim); padding:8px 20px 0; }
   </style>
-  <link rel="stylesheet" href="ios.css?v=20261015c" />
+  <link rel="stylesheet" href="ios.css?v=20261221e" />
   <link rel="stylesheet" href="nav.css?v=20261015c" />
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
@@ -123,23 +123,38 @@
 
         <!-- Registrar venta -->
         <div class="cq-wrap vs-wrap" id="vs-form">
-          <!-- 1. Qué se vendió -->
+          <!-- 1. Favoritas: lo que más vendes, a un toque -->
           <section class="form-card cq-step" aria-labelledby="vs-s1">
             <h2 class="cq-step-title" id="vs-s1"><span class="cq-num">1</span>¿Qué vendiste?</h2>
-            <!-- Menú de categorías: cada una abre una hoja con sus piezas -->
-            <button type="button" class="vs-search vs-search-btn" onclick="abrirPiezas('todas', true)">Buscar pieza</button>
-            <div class="vs-catmenu" id="vs-catmenu" role="list"></div>
+            <div class="vs-favs-head"><span>Favoritas</span><button type="button" class="vs-fav-edit" onclick="abrirPiezas('favs-edit')">Editar</button></div>
+            <div class="vs-tiles vs-favs" id="vs-favs" role="list"></div>
           </section>
 
           <!-- 2. Pedido -->
           <section class="form-card cq-step" aria-labelledby="vs-s2" id="vs-pedido" hidden>
             <h2 class="cq-step-title" id="vs-s2"><span class="cq-num">2</span>Pedido</h2>
             <div class="vs-cart" id="carrito-list"></div>
+            <div class="vs-cobro" id="vs-cobro">
+              <div class="vs-cobro-t">Cobrar y registrar</div>
+              <div class="vs-cobro-btns">
+                <button type="button" data-metodo="Efectivo">Efectivo</button>
+                <button type="button" data-metodo="Tarjeta">Tarjeta</button>
+                <button type="button" data-metodo="Transferencia">Transferencia</button>
+              </div>
+              <div class="vs-cobro-sub" id="vs-cobro-sub"></div>
+            </div>
+          </section>
+
+          <!-- Otras piezas -->
+          <section class="form-card cq-step" aria-labelledby="vs-s1b">
+            <h2 class="vs-otras-t" id="vs-s1b">¿No está en favoritas?</h2>
+            <button type="button" class="vs-search vs-search-btn" onclick="abrirPiezas('todas', true)">Buscar pieza</button>
+            <div class="vs-catmenu" id="vs-catmenu" role="list"></div>
           </section>
 
           <!-- 3. Pago -->
           <section class="form-card cq-step" aria-labelledby="vs-s3">
-            <h2 class="cq-step-title" id="vs-s3"><span class="cq-num" id="vs-num-pago">2</span>Pago</h2>
+            <h2 class="cq-step-title" id="vs-s3"><span class="cq-num" id="vs-num-pago">3</span>Pago</h2>
             <div class="cq-seg" data-for="venta-estatus" role="radiogroup" aria-label="Estatus del pago">
               <button type="button" data-v="pagado">Ya pagó</button>
               <button type="button" data-v="pendiente">Pendiente</button>
@@ -297,7 +312,7 @@
     function masVendidas(piezas) {
       return piezas.filter(p => _popularidad[p] > 0).sort((a, b) => _popularidad[b] - _popularidad[a] || a.localeCompare(b, 'es')).slice(0, 12);
     }
-    function nombreCat(id) { return id === 'todas' ? 'Todas' : id === 'top' ? 'Más vendidas' : id === 'otras' ? 'Sin categoría' : MP_CAT.nombre(id); }
+    function nombreCat(id) { return id === 'todas' ? 'Todas' : id === 'top' ? 'Más vendidas' : id === 'otras' ? 'Sin categoría' : id === 'favs-edit' ? 'Elegir favoritas' : MP_CAT.nombre(id); }
     // Tarjetas del menú: ícono, piezas disponibles y cuántas van en el pedido
     function renderCatMenu(piezas) {
       const catDe = p => MP_CAT.de(p) || 'otras';
@@ -327,8 +342,9 @@
     const normal = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     const ICONO_TOP = '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>';
     function tarjetaPieza(p) {
-      const item = enCarrito(p);
-      const libres = disponible(p) - (item ? item.cantidad : 0);
+      const editando = catFiltro === 'favs-edit' && !document.getElementById('vs-sheet').hidden;
+      const item = editando ? (esFav(p) ? { cantidad: '★' } : null) : enCarrito(p);
+      const libres = editando ? disponible(p) : disponible(p) - (item ? item.cantidad : 0);
       const precio = ultimoPrecio(p);
       // Tocar suma una; el "−" quita una sin bajar al pedido
       return `<div class="vs-tile${item ? ' is-added' : ''}${libres <= 0 ? ' is-agotada' : libres <= 2 ? ' is-poco' : ''}" role="listitem" data-pieza="${attr(p)}">
@@ -341,7 +357,7 @@
             </span>
           </button>
           ${item ? `<span class="vs-tile-badge" aria-hidden="true">${item.cantidad}</span>
-          <button type="button" class="vs-tile-menos" aria-label="Quitar una de ${attr(p)}">−</button>` : ''}
+          ${editando ? '' : `<button type="button" class="vs-tile-menos" aria-label="Quitar una de ${attr(p)}">−</button>`}` : ''}
         </div>`;
     }
     function seccion(titulo, icono, ps) {
@@ -353,16 +369,34 @@
     }
     const porNombre = (a, b) => a.localeCompare(b, 'es');
 
+    // ── Favoritas: las piezas que más vendes, a un toque ──
+    const FAV_INICIAL = ['CLICKERS GALLETAS NAVIDEÑAS', 'CHIMUELO', 'TLACUACHE', 'CORONA EEVEE EVOLUCIONES', 'PSYDUCK', 'PERRO SALCHICHA NAVIDEÑO', 'PLANTA HALLOWEEN', 'PUERQUITOS', 'PSYDUCK DRAGÓN BALL', 'CLICKER HALLOWEEN', 'SPIDERMAN - IMAN', 'DARTH VADER'];
+    function leerFavs() {
+      try { const f = JSON.parse(localStorage.getItem('mp_favoritas')); if (Array.isArray(f)) return f; } catch (e) {}
+      // Primera vez: las más vendidas según tus ventas reales que existan en inventario
+      const keys = Object.keys(DB.piezas);
+      const lista = FAV_INICIAL.map(n => keys.find(k => normal(k) === normal(n))).filter(Boolean).slice(0, 8);
+      return lista;
+    }
+    function guardarFavs(f) { try { localStorage.setItem('mp_favoritas', JSON.stringify(f)); } catch (e) {} }
+    const esFav = p => leerFavs().includes(p);
+    function renderFavs() {
+      const caja = document.getElementById('vs-favs');
+      const favs = leerFavs().filter(p => DB.piezas[p] != null);
+      caja.innerHTML = favs.length ? favs.map(tarjetaPieza).join('')
+        : '<div class="vs-empty">Toca <b>Editar</b> para elegir tus piezas más vendidas.</div>';
+    }
     function refreshPiezaSelect() {
       const q = normal(document.getElementById('vs-buscar')?.value).trim();
       const grid = document.getElementById('vs-grid');
       const piezas = Object.keys(DB.piezas).filter(p => disponible(p) > 0);
       renderCatMenu(piezas);
+      renderFavs();
       actualizarListo();
       if (document.getElementById('vs-sheet').hidden) return;
       const catDe = p => MP_CAT.de(p) || 'otras';
       const top = masVendidas(piezas);
-      const enCat = catFiltro === 'top' ? top : piezas.filter(p => catFiltro === 'todas' || catDe(p) === catFiltro);
+      const enCat = catFiltro === 'top' ? top : piezas.filter(p => catFiltro === 'todas' || catFiltro === 'favs-edit' || catDe(p) === catFiltro);
       if (!enCat.length) { document.getElementById('vs-count').textContent = ''; grid.innerHTML = '<div class="vs-empty">Ya no hay piezas disponibles aquí.</div>'; return; }
       let html = '', total = 0;
       if (q) {
@@ -485,13 +519,15 @@
         ? 'Toca una pieza para agregarla'
         : sinPrecio ? `Falta el precio de ${sinPrecio} pieza${sinPrecio > 1 ? 's' : ''}` : `${uds} pieza${uds > 1 ? 's' : ''}`;
       document.getElementById('btn-registrar').disabled = !carrito.length || sinPrecio > 0;
+      const cs = document.getElementById('vs-cobro-sub');
+      if (cs) { cs.textContent = sinPrecio ? 'Falta el precio de una pieza' : `Total ${fmt(total)}`; document.querySelectorAll('#vs-cobro [data-metodo]').forEach(b => { b.disabled = sinPrecio > 0; }); }
     }
 
     function renderCarrito() {
       const section = document.getElementById('vs-pedido');
       const list    = document.getElementById('carrito-list');
       section.hidden = !carrito.length;
-      document.getElementById('vs-num-pago').textContent = carrito.length ? '3' : '2';
+      document.getElementById('vs-num-pago').textContent = '3';
       list.innerHTML = carrito.map((it, i) => `
         <div class="vs-item">
           <div class="vs-item-top">
@@ -518,6 +554,11 @@
     document.getElementById('vs-grid').addEventListener('click', e => {
       const tile = e.target.closest('.vs-tile');
       if (!tile) return;
+      if (catFiltro === 'favs-edit') {
+        const f = leerFavs(), p = tile.dataset.pieza, i = f.indexOf(p);
+        if (i >= 0) f.splice(i, 1); else f.push(p);
+        guardarFavs(f); refreshPiezaSelect(); return;
+      }
       if (e.target.closest('.vs-tile-menos')) {
         const i = carrito.findIndex(it => it.pieza === tile.dataset.pieza);
         if (i >= 0) cambiarCantidad(i, -1);
@@ -525,6 +566,26 @@
       }
       const b = e.target.closest('.vs-tile-main');
       if (b && !b.disabled) agregarAlCarrito(tile.dataset.pieza);
+    });
+    document.getElementById('vs-favs').addEventListener('click', e => {
+      const tile = e.target.closest('.vs-tile');
+      if (!tile) return;
+      if (e.target.closest('.vs-tile-menos')) {
+        const i = carrito.findIndex(it => it.pieza === tile.dataset.pieza);
+        if (i >= 0) cambiarCantidad(i, -1);
+        return;
+      }
+      const b = e.target.closest('.vs-tile-main');
+      if (b && !b.disabled) agregarAlCarrito(tile.dataset.pieza);
+    });
+    // Cobro con un toque: marca "Ya pagó", el método y registra
+    document.getElementById('vs-cobro').addEventListener('click', e => {
+      const b = e.target.closest('[data-metodo]');
+      if (!b || !carrito.length) return;
+      document.getElementById('venta-estatus').value = 'pagado';
+      document.getElementById('venta-metodo').value = b.dataset.metodo;
+      toggleMetodoPago(); syncSeg();
+      registrarOrden();
     });
     document.getElementById('vs-buscar').addEventListener('input', () => { refreshPiezaSelect(); document.getElementById('vs-scroll').scrollTop = 0; });
 
