@@ -2382,3 +2382,6 @@ html .sheet.vs-sheet .vs-sheet-scroll { flex: 1 1 auto; min-height: 0; }
 .vs-cobro-btns button:active { transform: scale(0.97); }
 .vs-cobro-btns button:disabled { opacity: 0.4; }
 .vs-cobro-sub { font-size: 14px; color: var(--ios-label-2); text-align: center; }
+
+/* Toque rápido: sin el retraso ni el zoom por doble toque en botones y controles (ventas seguidas) */
+a, button, input, select, textarea, label, summary, [role="button"] { touch-action: manipulation; }
