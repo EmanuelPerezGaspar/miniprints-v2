@@ -2364,3 +2364,13 @@ html .sheet.vs-sheet { height: auto; min-height: min(460px, calc(100dvh - env(sa
 .mp-sheet .mp-tipos { margin: 2px -16px 0; padding: 2px 16px; }
 /* La lista de los buscadores se encoge al alto disponible y se desplaza por dentro */
 html .sheet.vs-sheet .vs-sheet-scroll { flex: 1 1 auto; min-height: 0; }
+
+/* Ventas: búsqueda y precios directo en la página */
+.vs-chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 4px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.vs-chips::-webkit-scrollbar { display: none; }
+.vs-chip { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border: none; border-radius: 20px; background: var(--ios-fill); color: var(--ios-label); font-family: var(--ios-font); font-size: 17px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; -webkit-tap-highlight-color: transparent; }
+.vs-chip span { font-size: 13px; font-weight: 500; color: var(--ios-label-2); }
+.vs-chip.is-on { background: var(--ios-green); color: #fff; }
+.vs-chip.is-on span { color: rgba(255,255,255,0.85); }
+.vs-rapido { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.vs-rapido:not(:empty) { padding: 8px 0 10px; }
