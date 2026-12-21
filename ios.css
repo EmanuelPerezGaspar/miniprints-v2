@@ -2399,3 +2399,7 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .vs-cats button::after, .ios-segmented a::after { content: ''; position: absolute; inset: -7px 0; }
 .mat-vista button::after { content: ''; position: absolute; inset: -7px -2px; }
 .vs-cats { padding-block: 7px; margin-block: -7px; }
+
+/* Cotizar: pasos y campos con zona táctil de 44 pt */
+.cq-stepper { min-height: 44px; }
+.cq2-g { min-height: 44px; }
