@@ -2364,3 +2364,21 @@ html .sheet.vs-sheet { height: auto; min-height: min(460px, calc(100dvh - env(sa
 .mp-sheet .mp-tipos { margin: 2px -16px 0; padding: 2px 16px; }
 /* La lista de los buscadores se encoge al alto disponible y se desplaza por dentro */
 html .sheet.vs-sheet .vs-sheet-scroll { flex: 1 1 auto; min-height: 0; }
+
+/* Ventas: favoritas grandes y cobro con un toque */
+.vs-favs-head { display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 600; color: var(--ios-label-2); margin-top: -4px; }
+.vs-fav-edit { border: none; background: transparent; color: var(--ios-green); font-family: var(--ios-font); font-size: 16px; font-weight: 600; min-height: 36px; padding: 0 4px; cursor: pointer; }
+.vs-favs { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (min-width: 560px) { .vs-favs { grid-template-columns: repeat(3, 1fr); } }
+.vs-favs .vs-tile-main { min-height: 86px; }
+.vs-favs .vs-tile-name { font-size: 16px; }
+.vs-favs .vs-tile-precio { font-size: 20px; }
+.vs-otras-t { font-size: 17px; font-weight: 600; color: var(--ios-label-2); }
+.vs-cobro { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.vs-cobro-t { font-size: 15px; font-weight: 600; color: var(--ios-label-2); }
+.vs-cobro-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.vs-cobro-btns button { min-height: 56px; border: none; border-radius: var(--r-md); background: var(--ios-green); color: #fff; font-family: var(--ios-font); font-size: 18px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.vs-cobro-btns button:nth-child(3) { grid-column: 1 / -1; background: var(--ios-fill); color: var(--ios-label); }
+.vs-cobro-btns button:active { transform: scale(0.97); }
+.vs-cobro-btns button:disabled { opacity: 0.4; }
+.vs-cobro-sub { font-size: 14px; color: var(--ios-label-2); text-align: center; }
