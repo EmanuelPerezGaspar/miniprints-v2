@@ -48,7 +48,7 @@
         <div class="rs-btns">
           <button type="button" class="inv-btn is-plain" onclick="aplicarPreciosBazar()">Aplicar precios del bazar</button>
           <button type="button" class="inv-btn is-plain" id="rs-bazar-undo" onclick="deshacerPreciosBazar()" hidden>Volver a los precios anteriores</button>
-          <p class="inv-hint" id="rs-bazar-hint">Sube cada precio un escalón para cubrir el lugar y la comisión de tarjeta: $15 y $18 → $20, $25 → $30, $35 → $40, $45 → $50, $55 → $60, $60 → $65, $70 → $75, $75 → $80, $80 → $85, $90 → $95, $95 → $100. Lo que cuesta $100 o más no cambia. Guarda los precios anteriores para poder regresarlos.</p>
+          <p class="inv-hint" id="rs-bazar-hint">Sube cada precio un escalón para cubrir el lugar y la comisión de tarjeta: $15 y $18 → $20, $25 → $30, $35 → $40, $45 → $50, $55 → $60, $60 → $65, $70 → $75, $75 → $80, $80 → $85, $90 → $95, $95 → $100 (la Paloma queda en $25). Lo que cuesta $100 o más no cambia. Guarda los precios anteriores para poder regresarlos.</p>
         </div>
 
         <h2 class="fn-sec-title">Punto de inicio</h2>
@@ -274,17 +274,26 @@
 
     // ── Precios del bazar (un escalón arriba; se guardan los anteriores en este dispositivo) ──
     const BAZAR = { 15: 20, 18: 20, 25: 30, 35: 40, 45: 50, 55: 60, 60: 65, 70: 75, 75: 80, 80: 85, 90: 95, 95: 100 };
+    // Piezas con precio propio (nombre en mayúsculas → precio)
+    const BAZAR_EXTRA = { 'PALOMA': 25 };
+    const extraPara = k => BAZAR_EXTRA[String(k).toLocaleUpperCase('es-MX')];
     function estadoBazar() {
       const hay = !!localStorage.getItem('mp_precios_antes_bazar');
       document.getElementById('rs-bazar-undo').hidden = !hay;
     }
     function aplicarPreciosBazar() {
-      if (localStorage.getItem('mp_precios_antes_bazar')) return MP_INV.toast('Ya aplicaste los precios del bazar');
       const precios = get('mp_precios', {});
+      if (localStorage.getItem('mp_precios_antes_bazar')) {
+        // Ya aplicados: solo se ajustan las piezas con precio propio que falten
+        let aj = 0; const act = { ...precios };
+        Object.keys(act).forEach(k => { const e = extraPara(k); if (e && act[k] !== e) { act[k] = e; aj++; } });
+        if (aj) { set('mp_precios', act); return MP_INV.toast(`${aj} precio${aj !== 1 ? 's' : ''} ajustado${aj !== 1 ? 's' : ''}`); }
+        return MP_INV.toast('Ya aplicaste los precios del bazar');
+      }
       const nuevos = {}; let cambios = 0;
       Object.entries(precios).forEach(([k, v]) => {
-        const n = BAZAR[Number(v)];
-        if (n) { nuevos[k] = n; cambios++; } else nuevos[k] = v;
+        const n = extraPara(k) || BAZAR[Number(v)];
+        if (n && n !== v) { nuevos[k] = n; cambios++; } else nuevos[k] = v;
       });
       if (!cambios) return MP_INV.toast('No hay precios que subir');
       if (!confirm(`¿Subir el precio de ${cambios} pieza${cambios !== 1 ? 's' : ''}? Se guardan los precios anteriores para poder regresarlos.`)) return;
