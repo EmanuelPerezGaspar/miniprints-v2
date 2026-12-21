@@ -2374,3 +2374,15 @@ html .sheet.vs-sheet .vs-sheet-scroll { flex: 1 1 auto; min-height: 0; }
 .vs-chip.is-on span { color: rgba(255,255,255,0.85); }
 .vs-rapido { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
 .vs-rapido:not(:empty) { padding: 8px 0 10px; }
+
+.vs-modo { margin-top: 10px; }
+.vs-rapido.vs-todo { display: block; }
+.vs-rapido.vs-todo .vs-sec { margin-bottom: 6px; scroll-margin-top: 8px; }
+.vs-rapido.vs-todo .vs-sec-head { position: sticky; top: 0; z-index: 3; margin: 0; padding: 8px 2px; display: flex; align-items: baseline; gap: 8px; background: var(--ios-bg-2, var(--ios-bg-3, #fff)); }
+.vs-rapido.vs-todo .vs-sec-t { font-size: 22px; font-weight: 800; }
+.vs-rapido.vs-todo .vs-tiles { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); padding-top: 2px; }
+
+/* Botón flotante para volver a los precios */
+#vs-fab { position: fixed; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 168px); z-index: 60; min-height: 44px; padding: 0 16px; border: none; border-radius: 22px; background: var(--ios-green); color: #fff; font-family: var(--ios-font); font-size: 16px; font-weight: 700; box-shadow: 0 6px 18px rgba(0,0,0,0.25); cursor: pointer; }
+#vs-fab[hidden] { display: none; }
+.vs-rapido.vs-todo .vs-sec-head { position: static; }

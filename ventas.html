@@ -86,7 +86,7 @@
     .fb-field select option { background:var(--ios-bg-3); }
     #filter-info { font-size:0.72rem; color:var(--text-dim); padding:8px 20px 0; }
   </style>
-  <link rel="stylesheet" href="ios.css?v=20261221a" />
+  <link rel="stylesheet" href="ios.css?v=20261221d" />
   <link rel="stylesheet" href="nav.css?v=20261015c" />
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
@@ -128,6 +128,10 @@
             <h2 class="cq-step-title" id="vs-s1"><span class="cq-num">1</span>¿Qué vendiste?</h2>
             <!-- Menú de categorías: cada una abre una hoja con sus piezas -->
             <input type="search" id="vs-q" class="vs-search" placeholder="Buscar pieza" autocomplete="off" enterkeyhint="search" aria-label="Buscar pieza" />
+            <div class="cq-seg vs-modo" id="vs-modo" role="radiogroup" aria-label="Cómo ver las piezas">
+              <button type="button" data-m="precio">Por precio</button>
+              <button type="button" data-m="cat">Por categoría</button>
+            </div>
             <div class="vs-chips" id="vs-chips" role="group" aria-label="Filtrar por precio"></div>
             <div class="vs-rapido" id="vs-rapido" role="list"></div>
             <div class="vs-catmenu" id="vs-catmenu" role="list"></div>
@@ -327,6 +331,12 @@
 
     // ── Venta rápida: búsqueda y filtro por precio directo en la página ──
     let precioFiltro = null;
+    let modoVista = 'precio';
+    try { const m = localStorage.getItem('mp_modo_ventas'); if (m === 'cat' || m === 'precio') modoVista = m; } catch (e) {}
+    function syncModo() {
+      document.querySelectorAll('#vs-modo [data-m]').forEach(b => { const on = b.dataset.m === modoVista; b.classList.toggle('active', on); b.setAttribute('aria-checked', on); });
+      document.getElementById('vs-catmenu').hidden = modoVista === 'precio';
+    }
     function renderRapido(piezas) {
       const chips = document.getElementById('vs-chips'), caja = document.getElementById('vs-rapido');
       const qEl = document.getElementById('vs-q');
@@ -336,7 +346,7 @@
       piezas.forEach(p => { const pr = ultimoPrecio(p); if (pr > 0) (porPrecio[pr] = porPrecio[pr] || []).push(p); });
       const precios = Object.keys(porPrecio).map(Number).sort((a, b) => a - b);
       if (precioFiltro != null && !porPrecio[precioFiltro]) precioFiltro = null;
-      chips.innerHTML = precios.map(pr => `<button type="button" class="vs-chip${precioFiltro === pr ? ' is-on' : ''}" data-precio="${pr}" aria-pressed="${precioFiltro === pr}">${precioCorto(pr)}<span>${porPrecio[pr].length}</span></button>`).join('');
+      chips.innerHTML = precios.map(pr => `<button type="button" class="vs-chip${modoVista === 'cat' && precioFiltro === pr ? ' is-on' : ''}" data-precio="${pr}" aria-pressed="${precioFiltro === pr}">${precioCorto(pr)}<span>${porPrecio[pr].length}</span></button>`).join('');
       let lista = [], titulo = '';
       if (q) {
         const palabras = q.split(/\s+/);
@@ -348,16 +358,49 @@
         if (!lista.length) { caja.innerHTML = `<div class="vs-empty">Sin resultados para "${escapeHtml(qEl.value.trim())}"</div>`; return; }
       } else if (precioFiltro != null) {
         lista = porPrecio[precioFiltro].slice().sort(porNombre);
+      } else if (modoVista === 'precio') {
+        // Todo el catálogo junto, por escalón de precio (como la hoja del vendedor)
+        const sinPrecio = piezas.filter(p => !(ultimoPrecio(p) > 0)).sort(porNombre);
+        const sec = (id, titulo, ps) => `<section class="vs-sec" id="${id}"><h3 class="vs-sec-head"><span class="vs-sec-t">${titulo}</span><span class="vs-sec-n">${ps.length}</span></h3><div class="vs-tiles" role="list">${ps.map(tarjetaPieza).join('')}</div></section>`;
+        caja.classList.add('vs-todo');
+        caja.innerHTML = precios.map(pr => sec('vs-p-' + String(pr).replace('.', '_'), precioCorto(pr), porPrecio[pr].slice().sort(porNombre))).join('') + (sinPrecio.length ? sec('vs-p-0', 'Sin precio', sinPrecio) : '');
+        return;
       } else { caja.innerHTML = ''; return; }
+      caja.classList.remove('vs-todo');
       caja.innerHTML = lista.map(tarjetaPieza).join('');
     }
+    document.getElementById('vs-modo').addEventListener('click', e => {
+      const b = e.target.closest('[data-m]');
+      if (!b) return;
+      modoVista = b.dataset.m; precioFiltro = null;
+      try { localStorage.setItem('mp_modo_ventas', modoVista); } catch (err) {}
+      syncModo(); refreshPiezaSelect();
+    });
+    syncModo();
+    // Botón flotante "Precios ↑": regresa a los botones de precio cuando ya bajaste en la lista
+    (function () {
+      const chips = document.getElementById('vs-chips');
+      const fab = document.createElement('button');
+      fab.type = 'button'; fab.id = 'vs-fab'; fab.hidden = true; fab.textContent = 'Precios ↑';
+      fab.addEventListener('click', () => chips.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      document.body.appendChild(fab);
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(([en]) => { fab.hidden = en.isIntersecting || modoVista !== 'precio' || !document.getElementById('vs-rapido').children.length; }, { threshold: 0 }).observe(chips);
+      }
+    })();
     document.getElementById('vs-q').addEventListener('input', () => { precioFiltro = null; refreshPiezaSelect(); });
     document.getElementById('vs-chips').addEventListener('click', e => {
       const b = e.target.closest('[data-precio]');
       if (!b) return;
       const pr = Number(b.dataset.precio);
-      precioFiltro = precioFiltro === pr ? null : pr;
       document.getElementById('vs-q').value = '';
+      if (modoVista === 'precio') {
+        precioFiltro = null; refreshPiezaSelect();
+        const el = document.getElementById('vs-p-' + String(pr).replace('.', '_'));
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      precioFiltro = precioFiltro === pr ? null : pr;
       refreshPiezaSelect();
     });
     document.getElementById('vs-rapido').addEventListener('click', e => {
