@@ -44,6 +44,13 @@
           <button type="button" class="inv-btn is-plain" onclick="descargarVentas()">Descargar todas las ventas (Excel)</button>
         </div>
 
+        <h2 class="fn-sec-title">Precios del bazar</h2>
+        <div class="rs-btns">
+          <button type="button" class="inv-btn is-plain" onclick="aplicarPreciosBazar()">Aplicar precios del bazar</button>
+          <button type="button" class="inv-btn is-plain" id="rs-bazar-undo" onclick="deshacerPreciosBazar()" hidden>Volver a los precios anteriores</button>
+          <p class="inv-hint" id="rs-bazar-hint">Sube cada precio un escalón para cubrir el lugar y la comisión de tarjeta: $15 y $18 → $20, $25 → $30, $35 → $40, $45 → $50, $55 → $60, $60 → $65, $70 → $75, $75 → $80, $80 → $85, $90 → $95, $95 → $100. Lo que cuesta $100 o más no cambia. Guarda los precios anteriores para poder regresarlos.</p>
+        </div>
+
         <h2 class="fn-sec-title">Punto de inicio</h2>
         <div class="rs-btns">
           <button type="button" class="inv-btn is-danger" onclick="pedirCero()">Borrar solo ventas y metas</button>
@@ -264,6 +271,38 @@
       MP_INV.toast('Ventas y metas borradas');
       setTimeout(() => { location.href = 'dashboard.html'; }, 1400);
     }
+
+    // ── Precios del bazar (un escalón arriba; se guardan los anteriores en este dispositivo) ──
+    const BAZAR = { 15: 20, 18: 20, 25: 30, 35: 40, 45: 50, 55: 60, 60: 65, 70: 75, 75: 80, 80: 85, 90: 95, 95: 100 };
+    function estadoBazar() {
+      const hay = !!localStorage.getItem('mp_precios_antes_bazar');
+      document.getElementById('rs-bazar-undo').hidden = !hay;
+    }
+    function aplicarPreciosBazar() {
+      if (localStorage.getItem('mp_precios_antes_bazar')) return MP_INV.toast('Ya aplicaste los precios del bazar');
+      const precios = get('mp_precios', {});
+      const nuevos = {}; let cambios = 0;
+      Object.entries(precios).forEach(([k, v]) => {
+        const n = BAZAR[Number(v)];
+        if (n) { nuevos[k] = n; cambios++; } else nuevos[k] = v;
+      });
+      if (!cambios) return MP_INV.toast('No hay precios que subir');
+      if (!confirm(`¿Subir el precio de ${cambios} pieza${cambios !== 1 ? 's' : ''}? Se guardan los precios anteriores para poder regresarlos.`)) return;
+      try { localStorage.setItem('mp_precios_antes_bazar', JSON.stringify(precios)); } catch (e) {}
+      set('mp_precios', nuevos);
+      estadoBazar();
+      MP_INV.toast(`${cambios} precio${cambios !== 1 ? 's' : ''} actualizado${cambios !== 1 ? 's' : ''}`);
+    }
+    function deshacerPreciosBazar() {
+      let antes; try { antes = JSON.parse(localStorage.getItem('mp_precios_antes_bazar')); } catch (e) {}
+      if (!antes) return;
+      if (!confirm('¿Regresar los precios a como estaban antes del bazar?')) return;
+      set('mp_precios', antes);
+      try { localStorage.removeItem('mp_precios_antes_bazar'); } catch (e) {}
+      estadoBazar();
+      MP_INV.toast('Precios anteriores restaurados');
+    }
+    estadoBazar();
 
     function descargarRespaldo() {
       const datos = {};
