@@ -2385,3 +2385,9 @@ html .sheet.vs-sheet .vs-sheet-scroll { flex: 1 1 auto; min-height: 0; }
 
 /* Toque rápido: sin el retraso ni el zoom por doble toque en botones y controles (ventas seguidas) */
 a, button, input, select, textarea, label, summary, [role="button"] { touch-action: manipulation; }
+
+/* Zonas táctiles de 44 pt (Apple) sin cambiar cómo se ven los botones */
+.goals-add, .cat-seg button { position: relative; }
+.gw-edit { position: relative; }
+.goals-add::after, .gw-edit::after { content: ''; position: absolute; inset: -6px; }
+.cat-seg button::after { content: ''; position: absolute; inset: -9px -2px; }
