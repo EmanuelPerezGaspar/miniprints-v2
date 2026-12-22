@@ -106,5 +106,43 @@
     }, 0);
   }
 
-  window.MP_COSTOS = { desglose, porPieza, reparto, metaDeSobreprecio, aportesVentas, cobradasDesde, PARTE_VENDEDOR, r2 };
+
+  // Resumen para el widget del iPad: solo totales (sin clientes ni nombres de piezas)
+  function resumenWidget() {
+    const ventas = (leer('mp_ventas', []) || []).filter(pagada);
+    const hoy = new Intl.DateTimeFormat('en-CA').format(new Date());
+    const mes = hoy.slice(0, 7), anio = hoy.slice(0, 4);
+    const cobro = v => isoDe(v.fechaPago) || isoDe(v.fecha);
+    const cache = {};
+    const r = { dia: hoy, hoy: 0, piezasHoy: 0, ventasHoy: 0, ventas: 0, piezas: 0, bazar: 0, ganancia: 0, gananciaHoy: 0, sinCosto: 0, mes: 0, anio: 0 };
+    ventas.forEach(v => {
+      const esHoy = cobro(v) === hoy;
+      let totalV = 0, g = 0;
+      itemsDe(v).forEach(it => {
+        const q = Number(it.cantidad) || 0, ing = (Number(it.precio) || 0) * q;
+        totalV += ing; r.piezas += q; if (esHoy) r.piezasHoy += q;
+        let c = null;
+        if (it.cv === 2 && it.costo > 0) c = (Number(it.costo) || 0) + (Number(it.empaque) || 0);
+        else { if (!(it.pieza in cache)) cache[it.pieza] = porPieza(it.pieza); const x = cache[it.pieza]; if (x && x.produccion > 0) c = x.produccion + (Number(x.empaque) || 0); }
+        if (c == null) { r.sinCosto += q; return; }
+        g += ing - c * q;
+      });
+      if (v.metodoPago === 'Tarjeta') g -= totalV * 0.045;
+      r.ventas++; r.bazar += totalV; r.ganancia += g;
+      if (esHoy) { r.ventasHoy++; r.hoy += totalV; r.gananciaHoy += g; }
+      if (cobro(v).startsWith(mes)) r.mes += totalV;
+      if (cobro(v).startsWith(anio)) r.anio += totalV;
+    });
+    const metaAnual = parseFloat(localStorage.getItem('mp_meta_anual') || '0') || 0;
+    let metaMes = parseFloat(localStorage.getItem('mp_meta_mensual') || '0') || 0;
+    if (metaAnual > 0) {
+      const antes = r.anio - r.mes, restantes = 12 - new Date().getMonth(), falta = metaAnual - antes;
+      metaMes = falta > 0 ? falta / restantes : metaAnual / 12;
+    }
+    const eventos = (leer('mp_metas_eventos', []) || []).filter(m => m && m.nombre).map(m =>
+      ({ n: String(m.nombre).slice(0, 24), m: Math.round(Number(m.monto) || 0), l: Math.round((m.abonos || []).reduce((t, a) => t + (Number(a.m) || 0), 0) + aportesVentas(m, ventas)) }));
+    ['hoy', 'bazar', 'ganancia', 'gananciaHoy', 'mes', 'anio'].forEach(k => { r[k] = Math.round(r[k]); });
+    return { ...r, metaMes: Math.round(metaMes), metaAnual: Math.round(metaAnual), eventos: JSON.stringify(eventos), actualizado: Date.now() };
+  }
+  window.MP_COSTOS = { resumenWidget, desglose, porPieza, reparto, metaDeSobreprecio, aportesVentas, cobradasDesde, PARTE_VENDEDOR, r2 };
 })();
