@@ -2403,3 +2403,13 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 /* Cotizar: pasos y campos con zona táctil de 44 pt */
 .cq-stepper { min-height: 44px; }
 .cq2-g { min-height: 44px; }
+
+/* Inicio: ganancia de hoy */
+.st-hoy { grid-column: 1 / -1; min-height: 0; gap: 6px; }
+.st-hoy:active { transform: none; }
+.st-hoy .st-num { font-size: 40px; font-weight: 800; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+.st-hoy-meta { min-height: 44px; margin: -10px -6px -10px 0; padding: 0 6px; border: none; background: none; color: var(--ios-green); font-family: var(--ios-font); font-size: 15px; font-weight: 600; cursor: pointer; }
+.st-hoy-bar { height: 8px; border-radius: 4px; background: var(--ios-fill); overflow: hidden; }
+.st-hoy-bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--ios-green); transition: width 300ms cubic-bezier(0.32, 0.72, 0, 1); }
+@media (prefers-reduced-motion: reduce) { .st-hoy-bar i { transition: none; } }
+.st-hoy .st-sub { white-space: normal; font-size: 13px; }
