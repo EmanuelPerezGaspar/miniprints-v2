@@ -274,7 +274,8 @@ async function iniciar() {
     window.dispatchEvent(new CustomEvent('mp-auth', { detail: window.MP_AUTH.usuario }));
     listo();
     syncBadge('connecting');
-    iniciarSync({ doc: doc(getFirestore(app), 'negocio', 'data'), getDoc, setDoc, onSnapshot });
+    const db = getFirestore(app);
+    iniciarSync({ doc: doc(db, 'negocio', 'data'), refDe: (c, i) => doc(db, c, i), getDoc, setDoc, onSnapshot });
 
     // Si la sesión se cierra en otro lado (o se revoca), se vuelve a pedir acceso
     A.onAuthStateChanged(auth, u => { if (!u) window.MP_AUTH.salir(); });
@@ -289,7 +290,28 @@ async function iniciar() {
   }
 }
 
-function iniciarSync({ doc: docRef, getDoc, setDoc, onSnapshot }) {
+// Resumen para el widget del iPad: solo totales, sin clientes ni piezas.
+// Va en un documento aparte con nombre difícil de adivinar (lectura pública, escritura solo con sesión).
+const RESUMEN_ID = 'w-9d4de3304f46fa57';
+function calcularResumen() {
+  let ventas = [];
+  try { ventas = JSON.parse(localStorage.getItem('mp_ventas') || '[]'); } catch (e) {}
+  if (!Array.isArray(ventas)) ventas = [];
+  const hoy = new Intl.DateTimeFormat('en-CA').format(new Date());
+  let hoyMonto = 0, hoyPiezas = 0, hoyVentas = 0, bazar = 0;
+  ventas.forEach(v => {
+    if (v.estatusPago && v.estatusPago !== 'pagado') return;
+    const items = v.items || [{ cantidad: v.cantidad, precio: v.precio }];
+    const total = items.reduce((s, i) => s + (Number(i.precio) || 0) * (Number(i.cantidad) || 0), 0);
+    const piezas = items.reduce((s, i) => s + (Number(i.cantidad) || 0), 0);
+    bazar += total;
+    if ((String(v.fechaPago || v.fecha || '')).slice(0, 10) === hoy) { hoyMonto += total; hoyPiezas += piezas; hoyVentas++; }
+  });
+  return { dia: hoy, hoy: Math.round(hoyMonto), piezasHoy: hoyPiezas, ventasHoy: hoyVentas, bazar: Math.round(bazar), actualizado: Date.now() };
+}
+
+function iniciarSync({ doc: docRef, refDe, getDoc, setDoc, onSnapshot }) {
+  const publicarResumen = () => { try { setDoc(refDe('resumen', RESUMEN_ID), calcularResumen()).catch(() => {}); } catch (e) {} };
   // Push con reintentos — si falla por red lo intenta hasta 3 veces
   async function executeSetDoc(payload, marca) {
     for (let i = 0; i < 3; i++) {
@@ -298,6 +320,7 @@ function iniciarSync({ doc: docRef, getDoc, setDoc, onSnapshot }) {
         // Solo se limpia la marca si no hubo más cambios mientras se subía
         if (localStorage.getItem(PENDIENTE) === marca) localStorage.removeItem(PENDIENTE);
         marcarSincronizado(payload);
+        publicarResumen();
         window.MP_SYNC.subida = hora(); window.MP_SYNC.error = '';
         syncBadge('ok');
         return;
@@ -344,6 +367,7 @@ function iniciarSync({ doc: docRef, getDoc, setDoc, onSnapshot }) {
   (async () => {
     try {
       const snap = await getDoc(docRef);
+      publicarResumen();
       if (_pendingLocalWrite || hayPendientes()) {
         // Cambios locales sin subir (de esta pantalla o de la anterior) — subirlos ahora
         flushPush();
