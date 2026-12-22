@@ -293,25 +293,15 @@ async function iniciar() {
 // Resumen para el widget del iPad: solo totales, sin clientes ni piezas.
 // Va en un documento aparte con nombre difícil de adivinar (lectura pública, escritura solo con sesión).
 const RESUMEN_ID = 'w-9d4de3304f46fa57';
-function calcularResumen() {
-  let ventas = [];
-  try { ventas = JSON.parse(localStorage.getItem('mp_ventas') || '[]'); } catch (e) {}
-  if (!Array.isArray(ventas)) ventas = [];
-  const hoy = new Intl.DateTimeFormat('en-CA').format(new Date());
-  let hoyMonto = 0, hoyPiezas = 0, hoyVentas = 0, bazar = 0;
-  ventas.forEach(v => {
-    if (v.estatusPago && v.estatusPago !== 'pagado') return;
-    const items = v.items || [{ cantidad: v.cantidad, precio: v.precio }];
-    const total = items.reduce((s, i) => s + (Number(i.precio) || 0) * (Number(i.cantidad) || 0), 0);
-    const piezas = items.reduce((s, i) => s + (Number(i.cantidad) || 0), 0);
-    bazar += total;
-    if ((String(v.fechaPago || v.fecha || '')).slice(0, 10) === hoy) { hoyMonto += total; hoyPiezas += piezas; hoyVentas++; }
-  });
-  return { dia: hoy, hoy: Math.round(hoyMonto), piezasHoy: hoyPiezas, ventasHoy: hoyVentas, bazar: Math.round(bazar), actualizado: Date.now() };
+// Las cuentas viven en costos.js; si la pantalla no lo trae, se carga solo para armar el resumen.
+function cargarCostos() {
+  if (window.MP_COSTOS) return Promise.resolve();
+  return new Promise(res => { const s = document.createElement('script'); s.src = 'costos.js?v=20261222a'; s.onload = res; s.onerror = res; document.head.appendChild(s); });
 }
+async function calcularResumen() { await cargarCostos(); return window.MP_COSTOS ? window.MP_COSTOS.resumenWidget() : null; }
 
 function iniciarSync({ doc: docRef, refDe, getDoc, setDoc, onSnapshot }) {
-  const publicarResumen = () => { try { setDoc(refDe('resumen', RESUMEN_ID), calcularResumen()).catch(() => {}); } catch (e) {} };
+  const publicarResumen = async () => { try { const r = await calcularResumen(); if (r) await setDoc(refDe('resumen', RESUMEN_ID), r); } catch (e) {} };
   // Push con reintentos — si falla por red lo intenta hasta 3 veces
   async function executeSetDoc(payload, marca) {
     for (let i = 0; i < 3; i++) {
